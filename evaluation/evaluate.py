@@ -12,6 +12,7 @@ from agents.ppo_agent import PPOAgent
 from roguelike.env import RoguelikeEnv
 from roguelike.seeds import TEST_SEED_START
 from roguelike.reward import outcome_reward
+from agents.imitation_agent import ImitationAgent
 
 def evaluate(agent, num_seeds=100, runs_per_seed=5, reward_fn=outcome_reward):
     """
@@ -77,6 +78,10 @@ def make_agent(name: str, seed: int = 0, model_path: str | None = None):
         if not model_path:
             raise ValueError("--model <path> is required when --agent ppo")
         return PPOAgent(model_path)
+    if name == "imitation":
+        if not model_path:
+            raise ValueError("--model <path> is required when --agent imitation")
+        return ImitationAgent(model_path)
     raise ValueError(f"Unknown agent: {name}")
     
 
