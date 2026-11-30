@@ -25,7 +25,14 @@ python -m roguelike.play --record --name dashawn
 ```
 Each finished run (win, death, or timeout) is saved to `demos/` as an `.npz` file. Pressing R before a run ends skips saving it. `roguelike.demos.load_demos()` loads every recorded step as `view`, `stats`, and `actions` arrays. `roguelike.demos.augment(demos)` adds every quarter turn and mirror image of each step, with the actions remapped to match, giving 8 times the data.
 
-Human play only uses training maps. Seeds are split in `roguelike/seeds.py`: training maps are 0 to 9999, test maps start at 1,000,000.
+To play the same test runs the agents are scored on:
+```
+python -m roguelike.play --test --name dashawn
+python -m evaluation.human_results
+```
+Test runs are saved to `human_test/`, not `demos/`, so they are never used for training. Each run has to be finished, and quitting brings the same run back next time.
+
+Other human play only uses training maps. Seeds are split in `roguelike/seeds.py`: training maps are 0 to 9999, test maps start at 1,000,000.
 
 ## Watching a run again
 ```

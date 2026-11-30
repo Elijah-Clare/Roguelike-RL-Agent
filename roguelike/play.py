@@ -2,18 +2,21 @@
 # DUE DATE: Monday, 11/30/26
 # Pygame window so a person can play the game with the keyboard.
 # Usage: python -m roguelike.play [--seed N] [--floors N] [--record --name NAME]
+#        python -m roguelike.play --test --name NAME   (play the agents' test runs)
 
 import argparse
+import glob
 import os
+import zlib
 
 import numpy as np
 import pygame
 
-from .demos import Recorder
+from .demos import DEMO_DIR, TEST_RUN_DIR, Recorder
 from .dungeon import STAIRS, WALL
 from .env import NUM_FLOORS, RoguelikeEnv
 from .game import DOWN, DRINK, LEFT, RIGHT, UP, WAIT
-from .seeds import TRAIN_SEEDS
+from .seeds import NUM_TEST_MAPS, RUNS_PER_MAP, TEST_SEED_START, TRAIN_SEEDS
 
 TILE = 48           # pixels per map tile
 STATUS_HEIGHT = 76  # pixels for the text under the map
@@ -185,8 +188,29 @@ def make_window(game):
 
 
 def pick_seed(rng):
-    """random training map seed (human play never uses test maps)"""
+    """random training map seed"""
     return int(rng.choice(TRAIN_SEEDS))
+
+
+def played_test_runs(name, folder=TEST_RUN_DIR):
+    """the (map seed, run) pairs this player has already finished"""
+    played = set()
+    for path in glob.glob(os.path.join(folder, f"{name}_*.npz")):
+        with np.load(path) as demo:
+            played.add((int(demo["map_seed"]), int(demo["run"])))
+    return played
+
+
+def next_test_run(name, folder=TEST_RUN_DIR):
+    """the player's next (map seed, run) from the agents' test runs, or None when all are done.
+    the order is shuffled but fixed for each name, so quitting does not skip a hard map"""
+    pairs = [(TEST_SEED_START + i, run) for i in range(NUM_TEST_MAPS) for run in range(RUNS_PER_MAP)]
+    played = played_test_runs(name, folder)
+    seen_maps = {seed for seed, _ in played}
+    order = np.random.default_rng(zlib.crc32(name.encode())).permutation(len(pairs))
+    left = [pairs[i] for i in order if pairs[i] not in played]
+    fresh = [pair for pair in left if pair[0] not in seen_maps]  # new maps first, since people remember maps
+    return (fresh or left or [None])[0]
 
 
 def main():
@@ -196,19 +220,29 @@ def main():
     parser.add_argument("--floors", type=int, default=NUM_FLOORS)
     parser.add_argument("--record", action="store_true", help="save each finished run to demos/")
     parser.add_argument("--name", default="player", help="your name, used in the saved file names")
+    parser.add_argument("--test", action="store_true",
+                        help="play the test runs the agents are scored on, saved to human_test/")
     args = parser.parse_args()
+    if args.test and (args.seed is not None or args.record or args.floors != NUM_FLOORS):
+        parser.error("--test picks its own maps and always records, so it only works with --name")
+    if args.test and next_test_run(args.name) is None:
+        parser.error(f"{args.name} has already played every test run")
     if args.seed is not None and args.seed not in TRAIN_SEEDS:
         parser.error("seed must be a training seed (0 to 9999)")
 
     rng = np.random.default_rng()
     env = RoguelikeEnv(num_floors=args.floors)
     saved = 0  # runs recorded this session
+    recording_on = args.record or args.test
+    folder = TEST_RUN_DIR if args.test else DEMO_DIR
 
     def new_run(seed):
         """reset the game and start a fresh recording if recording"""
         run = int(rng.integers(1000))
+        if args.test:
+            seed, run = next_test_run(args.name)
         obs, info = env.reset(seed=seed, options={"run": run})
-        recorder = Recorder(args.name, info["map_seed"], run, args.floors) if args.record else None
+        recorder = Recorder(args.name, info["map_seed"], run, args.floors) if recording_on else None
         return obs, recorder
 
     obs, recorder = new_run(args.seed if args.seed is not None else pick_seed(rng))
@@ -222,8 +256,13 @@ def main():
             if event.type == pygame.QUIT or (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
                 running = False
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_r:
-                obs, recorder = new_run(pick_seed(rng))  # an unfinished run is not saved
-                message = "New run."
+                if args.test and not env.game.done:
+                    message = "Test runs have to be finished."
+                elif args.test and next_test_run(args.name) is None:
+                    message = "You have played every test run."
+                else:
+                    obs, recorder = new_run(pick_seed(rng))  # an unfinished run is not saved
+                    message = "New run."
             elif event.type == pygame.KEYDOWN and event.key in KEYS and not env.game.done:
                 action = KEYS[event.key]
                 if recorder:
@@ -231,10 +270,10 @@ def main():
                 obs, _, _, _, info = env.step(action)
                 message = describe(info["events"])
                 if recorder and env.game.done:
-                    recorder.save(won=env.game.won, died=env.game.died)
+                    recorder.save(won=env.game.won, died=env.game.died, folder=folder)
                     saved += 1
                     message += f" Saved run {saved}."
-        recording = f"REC ({saved} saved)" if args.record else None
+        recording = f"REC ({saved} saved)" if recording_on else None
         draw(screen, fonts, env.game, message, recording, images)
         pygame.display.flip()
         clock.tick(30)

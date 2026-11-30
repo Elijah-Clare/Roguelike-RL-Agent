@@ -11,7 +11,8 @@ import numpy as np
 
 from .game import MOVES, NUM_ACTIONS
 
-DEMO_DIR = "demos"
+DEMO_DIR = "demos"           # training map runs, used by the imitation agent
+TEST_RUN_DIR = "human_test"  # test map runs, only used to compare people to the agents
 
 
 class Recorder:
