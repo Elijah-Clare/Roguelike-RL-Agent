@@ -28,7 +28,11 @@ class ImitationNet(nn.Module):
 
 
 class ImitationAgent:
-    def __init__(self, model_path: str) -> None:
+    def __init__(self, model_path: str, deterministic: bool = True, seed: int = 0) -> None:
+        self.deterministic = deterministic
+        # Sampling uses torch's random numbers, so seed them to make results repeatable
+        if not deterministic:
+            torch.manual_seed(seed)
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.net = ImitationNet().to(self.device)
         self.net.load_state_dict(torch.load(model_path, map_location=self.device))
@@ -43,4 +47,6 @@ class ImitationAgent:
         stats = torch.as_tensor(obs["stats"], dtype=torch.float32, device=self.device).unsqueeze(0)
         with torch.no_grad():
             logits = self.net(view, stats)
+        if not self.deterministic:
+            return int(torch.distributions.Categorical(logits=logits).sample().item())
         return int(torch.argmax(logits, dim=-1).item())

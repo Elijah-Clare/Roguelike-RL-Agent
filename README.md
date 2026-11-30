@@ -33,7 +33,18 @@ python -m roguelike.replay --demo demos/FILE.npz
 python -m roguelike.replay --model checkpoints/ppo_step_100000.zip --seed 1000003 --run 0
 python -m roguelike.replay --agent random --seed 1000003 --run 0 --gif random.gif --no-window
 ```
-Plays a recorded human run, a saved PPO model, or the random agent on one map in the game window. `--gif FILE` also saves it as a GIF, and `--no-window` skips the window. For PPO models, yellow arrows show how likely each move is (thicker means more likely), and a box in the corner shows the chance of waiting or drinking. Add `--no-thinking` to hide them. Useful for the mistake analysis: replay an early checkpoint and a late one on the same seed and run.
+Plays a recorded human run, a saved PPO model, or the random agent on one map in the game window. `--gif FILE` also saves it as a GIF, and `--no-window` skips the window. For PPO models, yellow arrows show how likely each move is (thicker means more likely), and a box in the corner shows the chance of waiting or drinking. Add `--no-thinking` to hide them, or `--sample` to sample moves instead of taking the most likely one. Useful for the mistake analysis: replay an early checkpoint and a late one on the same seed and run.
+
+## Scoring the agents
+```
+python -m evaluation.evaluate --agent scripted
+python -m evaluation.evaluate --agent ppo --model checkpoints/ppo_5f_shaped.zip
+python -m evaluation.evaluate --agent ppo --model checkpoints/ppo_5f_shaped.zip --sample
+python -m evaluation.eval_checkpoints --prefix ppo_5f_shaped
+```
+Each agent plays 500 test runs (100 maps, 5 runs each). Models are saved to `results/` under their own name. `floor` is the floor reached and `cleared` is how many floors were finished.
+
+`--sample` picks moves using the model's probabilities. Always taking the top choice can repeat the same move until the turn limit, so about 30% of PPO runs timed out. With `--sample` about 2% to 3% do.
 
 ## Watching the agent learn
 ```
