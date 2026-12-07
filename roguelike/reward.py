@@ -21,10 +21,12 @@ class ShapedReward:
         self,
         explore_start: float = 0.05,
         explore_end: float = 0.0,
+        wall_penalty: float = -0.05,
     ) -> None:
         self.explore_start = explore_start
         self.explore_end = explore_end
         self.explore_weight = explore_start
+        self.wall_penalty = wall_penalty
 
     def set_progress(self, progress: float) -> None:
         #Update exploration bonus linearly for training progress in [0.0, 1.0]
@@ -43,6 +45,9 @@ class ShapedReward:
             reward += self.explore_weight
         if events["damage_taken"]:
             reward -= 0.1 * events["damage_taken"]
+        if events["hit_wall"]:
+            reward += self.wall_penalty
+
         # Encourages faster completion each step
         reward -= 0.01
         return reward
