@@ -13,6 +13,39 @@ pip install -r requirements.txt
 pytest
 ```
 
+## Training agents
+Train the PPO agents (sparse outcome-only or shaped with exploration decay and wall penalty):
+```
+python -m training.train_ppo --reward sparse --steps 1000000 --out checkpoints/ppo_5f_sparse
+python -m training.train_ppo --reward shaped --steps 1000000 --out checkpoints/ppo_5f_shaped
+```
+
+Checkpoints are saved every 50,000 steps in `checkpoints/`, and training metrics are logged to `logs/` (view with `tensorboard --logdir logs/`).
+
+Train the behavior-cloning imitation baseline on 25, 50, or 100 human demos (with 8x rotation/flip augmentation):
+```
+python -m training.train_imitation --runs 25
+python -m training.train_imitation --runs 50
+python -m training.train_imitation --runs 100
+```
+
+## Evaluating agents and measuring metrics
+Run any agent on the 100 held-out test seeds x 5 runs (500 total runs) to measure win rate, death rate, average floor, turns, new tiles, damage taken, and reward:
+```
+python -m evaluation.evaluate --agent random
+python -m evaluation.evaluate --agent scripted
+python -m evaluation.evaluate --agent imitation --model checkpoints/imitation_100.pt
+python -m evaluation.evaluate --agent ppo --model checkpoints/ppo_5f_sparse.zip
+python -m evaluation.evaluate --agent ppo --model checkpoints/ppo_5f_shaped.zip
+```
+
+Each run prints summary averages to the terminal and saves per-run results to `results/`.
+
+To score all saved PPO checkpoints on the 500 held-out runs and generate the learning curve CSV and PNG:
+```
+python -m evaluation.eval_checkpoints --prefix ppo_5f_shaped
+```
+
 ## Playing the game
 ```
 python -m roguelike.play
