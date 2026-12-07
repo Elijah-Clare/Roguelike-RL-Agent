@@ -58,7 +58,14 @@ python -m roguelike.play --record --name dashawn
 ```
 Each finished run (win, death, or timeout) is saved to `demos/` as an `.npz` file. Pressing R before a run ends skips saving it. `roguelike.demos.load_demos()` loads every recorded step as `view`, `stats`, and `actions` arrays. `roguelike.demos.augment(demos)` adds every quarter turn and mirror image of each step, with the actions remapped to match, giving 8 times the data.
 
-Human play only uses training maps. Seeds are split in `roguelike/seeds.py`: training maps are 0 to 9999, test maps start at 1,000,000.
+To play the same test runs the agents are scored on:
+```
+python -m roguelike.play --test --name dashawn
+python -m evaluation.human_results
+```
+Test runs are saved to `human_test/`, not `demos/`, so they are never used for training. Each run has to be finished, and quitting brings the same run back next time.
+
+Other human play only uses training maps. Seeds are split in `roguelike/seeds.py`: training maps are 0 to 9999, test maps start at 1,000,000.
 
 ## Watching a run again
 ```
@@ -66,7 +73,18 @@ python -m roguelike.replay --demo demos/FILE.npz
 python -m roguelike.replay --model checkpoints/ppo_step_100000.zip --seed 1000003 --run 0
 python -m roguelike.replay --agent random --seed 1000003 --run 0 --gif random.gif --no-window
 ```
-Plays a recorded human run, a saved PPO model, or the random agent on one map in the game window. `--gif FILE` also saves it as a GIF, and `--no-window` skips the window. For PPO models, yellow arrows show how likely each move is (thicker means more likely), and a box in the corner shows the chance of waiting or drinking. Add `--no-thinking` to hide them. Useful for the mistake analysis: replay an early checkpoint and a late one on the same seed and run.
+Plays a recorded human run, a saved PPO model, or the random agent on one map in the game window. `--gif FILE` also saves it as a GIF, and `--no-window` skips the window. For PPO models, yellow arrows show how likely each move is (thicker means more likely), and a box in the corner shows the chance of waiting or drinking. Add `--no-thinking` to hide them, or `--sample` to sample moves instead of taking the most likely one. Useful for the mistake analysis: replay an early checkpoint and a late one on the same seed and run.
+
+## Scoring the agents
+```
+python -m evaluation.evaluate --agent scripted
+python -m evaluation.evaluate --agent ppo --model checkpoints/ppo_5f_shaped.zip
+python -m evaluation.evaluate --agent ppo --model checkpoints/ppo_5f_shaped.zip --sample
+python -m evaluation.eval_checkpoints --prefix ppo_5f_shaped
+```
+Each agent plays 500 test runs (100 maps, 5 runs each). Models are saved to `results/` under their own name. `floor` is the floor reached and `cleared` is how many floors were finished.
+
+`--sample` picks moves using the model's probabilities. Always taking the top choice can repeat the same move until the turn limit, so about 30% of PPO runs timed out. With `--sample` about 2% to 3% do.
 
 ## Watching the agent learn
 ```

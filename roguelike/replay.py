@@ -62,17 +62,21 @@ def load_demo(path):
                 [int(a) for a in demo["actions"]])
 
 
-def model_policy(path):
-    """policy that plays a saved PPO model's most likely action and reports every action's chance"""
+def model_policy(path, sample=False, seed=0):
+    """policy that plays a saved PPO model's most likely action (or samples one) and reports every action's chance"""
     import torch
     from stable_baselines3 import PPO
     model = PPO.load(path, device="cpu")
+    rng = np.random.default_rng(seed)
 
     def policy(obs):
-        """most likely action and the probability of each action"""
+        """the chosen action and the probability of each action"""
         obs_tensor, _ = model.policy.obs_to_tensor(obs)
         with torch.no_grad():
             probs = model.policy.get_distribution(obs_tensor).distribution.probs[0].numpy()
+        if sample:
+            chances = probs.astype(np.float64)
+            return int(rng.choice(len(chances), p=chances / chances.sum())), probs
         return int(np.argmax(probs)), probs
     return policy
 
@@ -215,8 +219,11 @@ def main():
     parser.add_argument("--gif", help="save the run as a GIF here")
     parser.add_argument("--no-window", action="store_true", help="only save the GIF")
     parser.add_argument("--no-thinking", action="store_true", help="hide the PPO move arrows")
+    parser.add_argument("--sample", action="store_true", help="sample PPO moves instead of taking the top one")
     parser.add_argument("--fps", type=int, default=6)
     args = parser.parse_args()
+    if args.sample and not args.model:
+        parser.error("--sample only works with --model")
     if args.no_window and not args.gif:
         parser.error("--no-window only makes sense with --gif")
 
@@ -228,9 +235,10 @@ def main():
         if args.seed is None:
             parser.error("--seed is needed with --model or --agent")
         seed, run, floors = args.seed, args.run, args.floors
-        policy = model_policy(args.model) if args.model else random_policy()
+        policy = model_policy(args.model, args.sample) if args.model else random_policy()
         actions, probs, result = run_policy(policy, seed, run, floors)
         name = os.path.splitext(os.path.basename(args.model))[0] if args.model else args.agent
+        name += " sampled" if args.sample else ""
         label = f"{name}  seed {seed}"
         print(f"{name} on seed {seed} run {run}: {result} in {len(actions)} turns")
         if args.no_thinking or probs[0] is None:

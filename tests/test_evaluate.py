@@ -17,4 +17,5 @@ def test_evaluate_runs_and_is_repeatable():
     assert first == second
     
     # Make sure all our key score labels are included in the summary
-    assert set(summarize(first)) == {"won", "died", "floor", "turns", "new_tiles", "reward"}
+    assert set(summarize(first)) == {"won", "died", "timed_out", "floor", "cleared", "turns",
+                                     "damage", "new_tiles", "reward"}
